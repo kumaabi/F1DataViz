@@ -1,0 +1,81 @@
+version: '3.8'
+
+services:
+  # Frontend Development Server
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    environment:
+      - VITE_API_URL=http://localhost:8000
+    depends_on:
+      - backend
+    profiles:
+      - dev
+
+  # Backend API Server
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - f1_cache:/app/cache
+    environment:
+      - FASTAPI_HOST=0.0.0.0
+      - FASTAPI_PORT=8000
+      - DATABASE_URL=sqlite:///./f1_data.db
+      - F1_API_CACHE_DIR=/app/cache
+    profiles:
+      - dev
+
+  # Database (PostgreSQL for production)
+  database:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=f1_telemetry
+      - POSTGRES_USER=f1user
+      - POSTGRES_PASSWORD=f1password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    profiles:
+      - prod
+
+  # Production build
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "80:80"
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://f1user:f1password@database:5432/f1_telemetry
+      - F1_API_CACHE_DIR=/app/cache
+    volumes:
+      - f1_cache:/app/cache
+      - app_logs:/app/logs
+    depends_on:
+      - database
+    profiles:
+      - prod
+
+volumes:
+  postgres_data:
+  f1_cache:
+  app_logs:
+
+networks:
+  default:
+    name: f1-telemetry-network
